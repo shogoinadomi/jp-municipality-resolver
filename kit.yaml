@@ -1,0 +1,79 @@
+# SLP（Service Link Platform）の分析キットとしての記述．仮定（assumptions）の正本はここ（README からリンク）．
+id: inadomi/municipality-code
+title: 表記の揺れた自治体名から行政区（全国地方公共団体コード）を引く
+kind: preprocess
+purpose: >-
+  漢字・カナ・ローマ字・英語・コードのどれで書かれた自治体名でも，全国地方公共団体コード（6 桁）で識別される
+  行政区（都道府県・市区町村・政令市の区）を返す．候補が複数あればすべて返し，合併・編入・名称変更で消えた名前やコードは
+  今の後継の行政区を返して，何が起きたかをメタ情報として付ける．
+method: >-
+  市区町村マスターから名前・カナ・ローマ字の索引を作り，入力の書き方（数字・漢字・カナ・ローマ字）ごとに都道府県・郡の前置きを外して引く．
+  廃置分合等情報の改正事由の文を解析して，消えた名前・コードから今の行政区までの変化をたどる．
+author: inadomi
+license: MIT
+text_license: CC-BY-4.0
+rights_confirmed: true
+prompt: prompt.md
+entry: jpmuni.slp:run          # この関数を SLP が呼ぶ（inputs と引数を渡し，戻り値を out/result.json に書く）
+inputs:
+- dataset: digital-agency/municipality-master
+- dataset: stat-bureau/municipal-mergers
+params:
+- {name: q, type: str, default: 宇部市, desc: 自治体名かコード（例：宇部，Ube City，352021，徳地町）}
+outputs:
+- path: out/result.json
+keys: {}
+assumptions:
+- id: A1
+  kind: definition
+  origin: ai-explicit
+  text: 今ある行政区は，市区町村マスターの行（市区町村と政令市の区）と，そこから作る都道府県とする．廃止日のある行は使わない
+  check: {data: digital-agency/municipality-master, expr: "`ablt_date` == `ablt_date`"}
+- id: A2
+  kind: interpretation
+  origin: ai-explicit
+  text: >-
+    一致の強さを コード ＞ 名前の完全一致 ＞ 部分一致（「宇部」「Ube」） ＞ 消えた名前 とし，一番強い段で当たった候補だけを返す．
+    「山口」は山口県と山口市の両方を返す
+- id: A3
+  kind: interpretation
+  origin: user
+  text: 同じ名前の行政区（府中市，泊村，美里町など）は候補をすべて返し，一つに決めない
+- id: A4
+  kind: definition
+  origin: ai-explicit
+  text: 政令市の区は区として返す．「中央区」のように区の名前だけなら全国の同じ名前の区と東京都の特別区を候補にする
+  check: {data: digital-agency/municipality-master, expr: "`ward` == `ward`"}
+- id: A5
+  kind: transform
+  origin: ai-explicit
+  text: >-
+    ローマ字は長音（ō，ou，oo，uu）を畳み，m と n（Gotemba／Gotenba）を同じにし，City・Town・Village と -shi・-machi・-cho・-mura・-son・-ku を種類として扱う．
+    都道府県名は独立した語のときだけ都道府県と読む（Higashi-Hiroshima は東広島市）．英語の慣用名の辞書は持たない
+- id: A6
+  kind: transform
+  origin: ai-implicit
+  text: 「ヶ」と「ケ」を同じに扱う（鶴ヶ島市／鶴ケ島市）
+  check: {data: digital-agency/municipality-master, expr: "`city`.str.contains('ヶ|ケ', na=False)"}
+- id: A7
+  kind: approximation
+  origin: ai-explicit
+  text: 一部の大字だけが移った編入（上九一色村など）は，移った先をすべて候補にする
+  check: {data: stat-bureau/municipal-mergers, expr: "`改正事由`.str.contains('大字', na=False)"}
+- id: A8
+  kind: exclusion
+  origin: ai-explicit
+  text: 1970 年より前の変化は扱わない（廃置分合等情報が 1970 年からのため）．消えた名前のローマ字は扱わない
+- id: A9
+  kind: interpretation
+  origin: ai-explicit
+  text: >-
+    改正事由の文のうち，合併・編入・名称変更・市制町制施行・政令指定都市への移行・区の統合分割再編・区域変更を「名前かコードが消える変化」とし，
+    区の新設・郡の廃止・中核市への移行・分離は消える変化としない．同じ日の複数の変化もたどる
+  check: {data: stat-bureau/municipal-mergers, expr: "`改正事由`.str.contains('合併し|編入|名称変更|市制施行|町制施行|政令指定都市|統合し|分割し|再編|区域変更', na=False)"}
+security_review:
+  by: claude-code
+  result: pass
+  notes:
+  - ネットワークに出るのは jpmuni/sources.py（SLP の外で使うときにデータを取る）だけ．SLP では入力のファイルを渡すので呼ばない
+  - 入力のファイルを読むだけで，ほかのファイルの読み書き・eval・動的なコードの実行はない

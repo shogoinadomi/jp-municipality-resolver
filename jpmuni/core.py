@@ -564,7 +564,7 @@ _default: Resolver | None = None
 
 
 def resolve(query: str, history: bool = True) -> dict:
-    """Resolve a municipality name/code using the bundled data."""
+    """Resolve a municipality name/code using the recorded sources (downloaded on first use)."""
     global _default
     if _default is None:
         _default = Resolver()

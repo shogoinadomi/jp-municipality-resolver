@@ -7,7 +7,7 @@ name = "jpmuni"
 version = "0.1.0"
 description = "Resolve Japanese municipality names (kanji, kana, romaji/English, codes, former names) to local government codes"
 readme = "README.md"
-license = {text = "MIT (code); data: CC BY 4.0 (Digital Agency), e-Stat terms of use"}
+license = {text = "MIT"}
 requires-python = ">=3.9"
 authors = [{name = "Shogo Inadomi"}]
 classifiers = ["Programming Language :: Python :: 3", "Natural Language :: Japanese", "Topic :: Scientific/Engineering :: GIS"]
@@ -19,4 +19,4 @@ jpmuni = "jpmuni.__main__:main"
 packages = ["jpmuni"]
 
 [tool.setuptools.package-data]
-jpmuni = ["data/*.csv", "data/NOTICE.md"]
+jpmuni = ["sources.json"]

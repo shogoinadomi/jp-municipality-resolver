@@ -6,10 +6,7 @@
 合併・編入・名称変更で消えた名前やコード（徳地町，篠山市，浦和市，35381 など）は，今の後継の行政区を返し，
 何が起きたかをメタ情報として付けます．
 
-Python の標準ライブラリだけで動きます．データは公的な 2 つを同梱しています．
-
-- デジタル庁「アドレス・ベース・レジストリ 市区町村マスター」：今の市区町村と区，カナ，ローマ字（CC BY 4.0）
-- e-Stat「廃置分合等情報」（総務省統計局）：1970 年以降の合併・編入・名称変更など
+Python の標準ライブラリだけで動きます．データは同梱せず，初めて使うときに元のサイトから取ります（下の「データ」）．
 
 ## 使い方
 
@@ -26,7 +23,7 @@ resolve("徳地町")           # -> unique, 352039 山口県山口市（former: 
 $ python -m jpmuni "Ube, Yamaguchi" 篠山市 35381
 ```
 
-自分で取ったデータを使うとき：`Resolver(city_csv="mt_city_all.csv", merger_csv="merger.csv").resolve("…")`．
+手元のファイルを使うとき：`Resolver(city_csv="mt_city_all.csv", merger_csv="merger.csv").resolve("…")`．
 
 ## 返す形
 
@@ -73,17 +70,25 @@ $ python -m jpmuni "Ube, Yamaguchi" 篠山市 35381
   一部の大字だけが移った編入（上九一色村など）は，移った先をすべて返します．1970 年より前の変化は入っていません．消えた名前にローマ字はありません．
 - 市区町村マスターの廃止日の列は使いません（今の版では空です）．
 
-## データを取り直す
+## データ
+
+リポジトリにはデータを置かず，出どころの記録 [jpmuni/sources.json](jpmuni/sources.json)（URL，SHA-256，読み方）だけを置きます．
+初めて使うときに取り，ハッシュ値が記録と同じか確かめて `~/.cache/jpmuni`（環境変数 `JPMUNI_CACHE`）に置きます．
+元のファイルが差し替わっていれば止まります（`SourceChanged`）．新しい版を記録するには：
 
 ```
-python scripts/update_data.py
+python scripts/update_sources.py      # 最新を取り，sources.json の URL・ハッシュ値・日付を書き換える
 python -m unittest discover -s tests -t .
 ```
 
+| 名前 | 出典 | ライセンス |
+|---|---|---|
+| `city` | デジタル庁「アドレス・ベース・レジストリ 市区町村マスター」（今の市区町村と区，カナ，ローマ字） | CC BY 4.0 |
+| `merger` | 政府統計の総合窓口（e-Stat）「廃置分合等情報」（1970 年以降の合併・編入・名称変更など）．終わりの日付を固定した URL で版を固定 | [e-Stat 利用規約](https://www.e-stat.go.jp/terms-of-use)（出典の記載） |
+
 ## ライセンス
 
-コードは MIT．データは [jpmuni/data/NOTICE.md](jpmuni/data/NOTICE.md) の出典のライセンス・利用規約に従います
-（出典：デジタル庁「アドレス・ベース・レジストリ」，政府統計の総合窓口（e-Stat））．
+コードは MIT．データは上の出典のライセンス・利用規約に従います（出典：デジタル庁「アドレス・ベース・レジストリ」，政府統計の総合窓口（e-Stat））．
 
 ---
 
@@ -91,5 +96,5 @@ python -m unittest discover -s tests -t .
 ("Ube City", "UBE-SHI", "Ube, Yamaguchi"), 5/6-digit local government codes, and former names abolished by
 mergers since 1970 — to the current administrative unit identified by its 6-digit local government code.
 Ambiguous names return all candidates. Former names return the current successor with the merger record as metadata.
-Pure Python standard library; bundles the Digital Agency's Address Base Registry municipality master (CC BY 4.0)
-and the e-Stat record of municipal mergers.
+Pure Python standard library. No data is bundled: the Digital Agency's Address Base Registry municipality master (CC BY 4.0)
+and the e-Stat record of municipal mergers are downloaded on first use and checked against the SHA-256 in `jpmuni/sources.json`.

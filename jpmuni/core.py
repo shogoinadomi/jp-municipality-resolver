@@ -2,6 +2,7 @@
 to administrative units identified by the 全国地方公共団体コード (local government code).
 
 Data:
+Data (downloaded on first use; see sources.json / sources.py):
 - デジタル庁 アドレス・ベース・レジストリ「市区町村マスター」(mt_city_all.csv, CC BY 4.0):
   current municipalities and wards, with kana and romaji.
 - e-Stat「廃置分合等情報」(総務省統計局): mergers, absorptions, renames since 1970.
@@ -17,9 +18,6 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-CITY_CSV = DATA_DIR / "mt_city_all.csv"
-MERGER_CSV = DATA_DIR / "estat_merger.csv"
 
 # Tiers: lower is a better match. Only the best tier found is returned.
 TIER_CODE, TIER_EXACT, TIER_PARTIAL, TIER_FORMER = 0, 1, 2, 3
@@ -188,7 +186,7 @@ def _read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def load_units(path: Path = CITY_CSV) -> list[Unit]:
+def load_units(path: Path) -> list[Unit]:
     rows = _read_csv(path)
     units, prefs = [], {}
     designated = {(r["pref"], r["city"]) for r in rows if r.get("ward")}
@@ -277,7 +275,7 @@ def _parse_one(line: str, kind) -> list:
     return [(kind, srcs, tgts)] if srcs else []
 
 
-def load_events(path: Path = MERGER_CSV) -> tuple[list[Event], dict]:
+def load_events(path: Path) -> tuple[list[Event], dict]:
     """Events and {(code5, name): (pref, kana)} for every name listed in the record."""
     rows = _read_csv(path)
     info, events, seen = {}, [], set()
@@ -303,7 +301,12 @@ def load_events(path: Path = MERGER_CSV) -> tuple[list[Event], dict]:
 
 # ---------------------------------------------------------------- resolver
 class Resolver:
-    def __init__(self, city_csv: Path | str = CITY_CSV, merger_csv: Path | str | None = MERGER_CSV):
+    def __init__(self, city_csv: Path | str | None = None, merger_csv: Path | str | None = None, former: bool = True):
+        """city_csv / merger_csv: paths to the two CSV files (as given to an SLP kit in inputs/).
+        Omitted, they are downloaded from the recorded sources (sources.json). former=False skips former names."""
+        from . import sources
+        city_csv = city_csv or sources.path("city")
+        merger_csv = (merger_csv or sources.path("merger")) if former else None
         self.units = load_units(Path(city_csv))
         self.by_code = {u.lg_code: u for u in self.units}
         self.by_code5 = {u.code5: u for u in self.units}

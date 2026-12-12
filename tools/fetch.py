@@ -1,8 +1,16 @@
-"""Fetch the source data on first use (nothing is bundled).
+"""Fetch the source data for using jpmuni on your own machine (nothing is bundled).
 
-jpmuni/sources.json records, for each source, the URL, the SHA-256 of the file and how to read it
+The jpmuni package itself only reads files it is given (so it can run in SLP, where the data
+is passed in and the network is off). This tool, kept outside the package, does the download:
+
+    python tools/fetch.py            # prints the paths of the two files
+
+    from fetch import resolver       # with tools/ on sys.path
+    resolver().resolve("Ube City")
+
+tools/sources.json records, for each source, the URL, the SHA-256 of the file and how to read it
 (the same items as a link dataset in SLP). A download whose hash differs is rejected: the source
-has changed, so update the record with scripts/update_sources.py (a new version of the data).
+has changed, so update the record with tools/update_sources.py (a new version of the data).
 The cache directory is $JPMUNI_CACHE or ~/.cache/jpmuni.
 """
 from __future__ import annotations
@@ -54,7 +62,7 @@ def path(name: str) -> Path:
         if got != s["sha256"]:
             raw.unlink()
             raise SourceChanged(f"{s['title']}: the file at the source has changed (sha256 {got[:12]}…, "
-                                f"recorded {s['sha256'][:12]}…). Run scripts/update_sources.py to record the new version.")
+                                f"recorded {s['sha256'][:12]}…). Run tools/update_sources.py to record the new version.")
     member = s["read"].get("member")
     if not member:
         return raw
@@ -63,3 +71,24 @@ def path(name: str) -> Path:
         with zipfile.ZipFile(raw) as z, z.open(member) as src, open(out, "wb") as dst:
             shutil.copyfileobj(src, dst)
     return out
+
+
+def paths() -> dict:
+    """{'city': Path, 'merger': Path}, downloading what is not cached."""
+    return {name: path(name) for name in SOURCES}
+
+
+def resolver():
+    """A jpmuni.Resolver over the recorded sources."""
+    import sys
+    src = Path(__file__).resolve().parent.parent / "src"
+    if str(src) not in sys.path:
+        sys.path.insert(0, str(src))
+    from jpmuni import Resolver
+    p = paths()
+    return Resolver(p["city"], p["merger"])
+
+
+if __name__ == "__main__":
+    for name, p in paths().items():
+        print(f"{name}\t{p}")

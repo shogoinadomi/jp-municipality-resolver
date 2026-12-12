@@ -1,8 +1,13 @@
+import sys
 import unittest
+from pathlib import Path
 
-from jpmuni import Resolver, check_digit
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+from fetch import resolver  # noqa: E402  (downloads the recorded sources on first use)
 
-R = Resolver()
+from jpmuni import check_digit  # noqa: E402
+
+R = resolver()
 
 
 def codes(q):

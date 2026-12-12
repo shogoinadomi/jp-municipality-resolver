@@ -6,24 +6,34 @@
 合併・編入・名称変更で消えた名前やコード（徳地町，篠山市，浦和市，35381 など）は，今の後継の行政区を返し，
 何が起きたかをメタ情報として付けます．
 
-Python の標準ライブラリだけで動きます．データは同梱せず，初めて使うときに元のサイトから取ります（下の「データ」）．
+Python の標準ライブラリだけで動きます．データは同梱しません．パッケージ（`src/jpmuni`）は渡されたファイルを読むだけで，データを取るのは別の道具 `tools/fetch.py` です（下の「データ」）．
 
 ## 使い方
 
+まずデータを取ります（ハッシュ値を確かめて `~/.cache/jpmuni` に置き，パスを出します）．
+
+```
+$ python tools/fetch.py
+city    /home/you/.cache/jpmuni/…/mt_city_all.csv
+merger  /home/you/.cache/jpmuni/…/source.csv
+```
+
 ```python
-from jpmuni import resolve
+from jpmuni import Resolver
 
-resolve("Ube City")        # -> status: unique, 352021 山口県宇部市
-resolve("府中市")           # -> status: ambiguous, 東京都府中市 と 広島県府中市
-resolve("熊本県美里町")      # -> unique, 433489
-resolve("徳地町")           # -> unique, 352039 山口県山口市（former: 2005-10-01 の合併で消えた）
+r = Resolver(city_csv="…/mt_city_all.csv", merger_csv="…/source.csv")
+r.resolve("Ube City")        # -> status: unique, 352021 山口県宇部市
+r.resolve("府中市")           # -> status: ambiguous, 東京都府中市 と 広島県府中市
+r.resolve("熊本県美里町")      # -> unique, 433489
+r.resolve("徳地町")           # -> unique, 352039 山口県山口市（former: 2005-10-01 の合併で消えた）
 ```
 
-```
-$ python -m jpmuni "Ube, Yamaguchi" 篠山市 35381
-```
+`tools/` を `sys.path` に入れれば `from fetch import resolver; resolver().resolve("…")` でも使えます．
 
-手元のファイルを使うとき：`Resolver(city_csv="mt_city_all.csv", merger_csv="merger.csv").resolve("…")`．
+```
+$ pip install -e .
+$ python -m jpmuni --city-csv …/mt_city_all.csv --merger-csv …/source.csv "Ube, Yamaguchi" 篠山市 35381
+```
 
 ## 返す形
 
@@ -61,23 +71,30 @@ $ python -m jpmuni "Ube, Yamaguchi" 篠山市 35381
 
 ## 決めていること（仮定）
 
-揺れの吸収の規則，同じ名前の扱い，消えた名前のたどり方などの仮定は [kit.yaml の `assumptions`](kit.yaml) に書いています（正本はそこだけ）．
+揺れの吸収の規則，同じ名前の扱い，消えた名前のたどり方などの仮定は [src/kit.yaml の `assumptions`](src/kit.yaml) に書いています（正本はそこだけ）．
 
 ## SLP で使う
 
-このリポジトリは SLP（Service Link Platform）の分析キットとしても登録できます（[kit.yaml](kit.yaml)）．
-`entry: jpmuni.slp:run` で，SLP が [jpmuni/slp.py](jpmuni/slp.py) の関数を呼び，SLP に登録したデータの版のファイルを渡します．
-SLP の上ではデータを取りに行かず，渡されたファイルだけを読みます．
+このリポジトリは SLP（Service Link Platform）の分析キットとしても登録できます．SLP に登録するのは `src/` だけです（GitHub から登録するときの subdir に `src` を指定）．
+
+```
+src/                 ← SLP に登録する（kit.yaml，prompt.md，jpmuni/）
+tools/               ← 登録しない（データを取る fetch.py，記録を更新する update_sources.py，sources.json）
+tests/, pyproject.toml
+```
+
+`entry: jpmuni.slp:run` で，SLP が [src/jpmuni/slp.py](src/jpmuni/slp.py) の関数を呼び，SLP に登録したデータの版のファイルを渡します．
+SLP の分析キットのコードはネットワーク・キャッシュ・環境変数を使えない（使わない部分にあっても登録を断られる）ので，ダウンロードの機能は `src/` の外の `tools/` に置いています．
 
 ## データ
 
-リポジトリにはデータを置かず，出どころの記録 [jpmuni/sources.json](jpmuni/sources.json)（URL，SHA-256，読み方）だけを置きます．
-初めて使うときに取り，ハッシュ値が記録と同じか確かめて `~/.cache/jpmuni`（環境変数 `JPMUNI_CACHE`）に置きます．
+リポジトリにはデータを置かず，出どころの記録 [tools/sources.json](tools/sources.json)（URL，SHA-256，読み方）だけを置きます．
+`tools/fetch.py` が取り，ハッシュ値が記録と同じか確かめて `~/.cache/jpmuni`（環境変数 `JPMUNI_CACHE`）に置きます．
 元のファイルが差し替わっていれば止まります（`SourceChanged`）．新しい版を記録するには：
 
 ```
-python scripts/update_sources.py      # 最新を取り，sources.json の URL・ハッシュ値・日付を書き換える
-python -m unittest discover -s tests -t .
+python tools/update_sources.py        # 最新を取り，sources.json の URL・ハッシュ値・日付を書き換える
+PYTHONPATH=src python -m unittest discover -s tests -t .
 ```
 
 | 名前 | 出典 | ライセンス |
@@ -96,4 +113,5 @@ python -m unittest discover -s tests -t .
 mergers since 1970 — to the current administrative unit identified by its 6-digit local government code.
 Ambiguous names return all candidates. Former names return the current successor with the merger record as metadata.
 Pure Python standard library. No data is bundled: the Digital Agency's Address Base Registry municipality master (CC BY 4.0)
-and the e-Stat record of municipal mergers are downloaded on first use and checked against the SHA-256 in `jpmuni/sources.json`.
+and the e-Stat record of municipal mergers are passed in as files; `tools/fetch.py` downloads them and checks them against the SHA-256 in `tools/sources.json`.
+Only `src/` is registered as an SLP kit (the package does no network access).

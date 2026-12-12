@@ -16,7 +16,5 @@ classifiers = ["Programming Language :: Python :: 3", "Natural Language :: Japan
 jpmuni = "jpmuni.__main__:main"
 
 [tool.setuptools]
+package-dir = {"" = "src"}
 packages = ["jpmuni"]
-
-[tool.setuptools.package-data]
-jpmuni = ["sources.json"]

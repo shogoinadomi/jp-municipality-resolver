@@ -1,8 +1,7 @@
 """Resolve free-form Japanese municipality names (Japanese, kana, romaji/English, codes)
 to administrative units identified by the 全国地方公共団体コード (local government code).
 
-Data:
-Data (downloaded on first use; see sources.json / sources.py):
+Data (passed as file paths; this package does no download — see tools/fetch.py):
 - デジタル庁 アドレス・ベース・レジストリ「市区町村マスター」(mt_city_all.csv, CC BY 4.0):
   current municipalities and wards, with kana and romaji.
 - e-Stat「廃置分合等情報」(総務省統計局): mergers, absorptions, renames since 1970.
@@ -301,12 +300,9 @@ def load_events(path: Path) -> tuple[list[Event], dict]:
 
 # ---------------------------------------------------------------- resolver
 class Resolver:
-    def __init__(self, city_csv: Path | str | None = None, merger_csv: Path | str | None = None, former: bool = True):
-        """city_csv / merger_csv: paths to the two CSV files (as given to an SLP kit in inputs/).
-        Omitted, they are downloaded from the recorded sources (sources.json). former=False skips former names."""
-        from . import sources
-        city_csv = city_csv or sources.path("city")
-        merger_csv = (merger_csv or sources.path("merger")) if former else None
+    def __init__(self, city_csv: Path | str, merger_csv: Path | str | None = None):
+        """city_csv / merger_csv: paths to the two CSV files (as given to an SLP kit in inputs/,
+        or fetched with tools/fetch.py). Without merger_csv, former names are not resolved."""
         self.units = load_units(Path(city_csv))
         self.by_code = {u.lg_code: u for u in self.units}
         self.by_code5 = {u.code5: u for u in self.units}
@@ -559,13 +555,3 @@ def _former_dict(f: Former) -> dict:
             "ceased_on": f.event.date, "event": f.event.kind, "text": f.event.text,
             "later_events": f.path}
 
-
-_default: Resolver | None = None
-
-
-def resolve(query: str, history: bool = True) -> dict:
-    """Resolve a municipality name/code using the recorded sources (downloaded on first use)."""
-    global _default
-    if _default is None:
-        _default = Resolver()
-    return _default.resolve(query, history=history)
